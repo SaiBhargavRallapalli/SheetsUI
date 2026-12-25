@@ -154,7 +154,13 @@ class SpreadsheetRepositoryImpl @Inject constructor(
             fields = "sheets(properties(sheetId,title,index))"
         )
         if (!response.isSuccessful) {
-            throw Exception("Failed to load sheet tabs (${response.code()})")
+            throw Exception(
+                when (response.code()) {
+                    401, 403 -> "You don't have access to this spreadsheet. Sign out and sign in again, or ask the owner to share it."
+                    404 -> "This spreadsheet no longer exists."
+                    else -> "Couldn't load this spreadsheet (error ${response.code()})."
+                }
+            )
         }
         val sheets = response.body()?.sheets.orEmpty()
         val tabs = sheets.mapNotNull { sheet ->
@@ -177,8 +183,12 @@ class SpreadsheetRepositoryImpl @Inject constructor(
         }
         tabs
     }.recoverCatching { error ->
-        // Opening a sheet offline used to fail here even though the rows were cached.
-        val cached = runCatching { sheetTabsCacheDao.get(spreadsheetId) }.getOrNull()
+        // Opening a sheet offline used to fail here even though the rows were cached. Only a
+        // network failure falls back to the cache: a refused or missing spreadsheet must say so
+        // rather than quietly showing what it looked like last time.
+        val cached = if (error is java.io.IOException) {
+            runCatching { sheetTabsCacheDao.get(spreadsheetId) }.getOrNull()
+        } else null
         if (cached != null) {
             gson.fromJson<List<SheetTab>>(
                 cached.tabsJson,
