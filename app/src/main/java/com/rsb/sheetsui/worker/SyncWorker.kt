@@ -22,6 +22,9 @@ class SyncWorker @AssistedInject constructor(
 
     companion object {
         private const val TAG = "SyncWorker"
+
+        /** Stop retrying a change that keeps failing instead of looping forever. */
+        private const val MAX_ATTEMPTS = 5
     }
 
     private val gson = Gson()
@@ -31,6 +34,7 @@ class SyncWorker @AssistedInject constructor(
         if (pending.isEmpty()) return Result.success()
 
         var anySuccess = false
+        var anyRetryableFailure = false
         for (action in pending) {
             try {
                 when (action.actionType) {
@@ -51,7 +55,7 @@ class SyncWorker @AssistedInject constructor(
                             rowIndex,
                             row,
                             mergeRanges = null,
-                            headerRowIndex = 0,
+                            headerRowIndex = action.headerRowIndex,
                             auditInfo = null
                         ).getOrThrow()
                     }
@@ -64,14 +68,16 @@ class SyncWorker @AssistedInject constructor(
                 anySuccess = true
             } catch (e: Exception) {
                 Log.e(TAG, "Sync failed for action ${action.id}", e)
+                val attempts = action.retryCount + 1
                 pendingActionDao.updateError(
                     action.id,
-                    action.retryCount + 1,
+                    attempts,
                     e.message
                 )
+                if (attempts < MAX_ATTEMPTS) anyRetryableFailure = true
             }
         }
-        return if (anySuccess) Result.success() else Result.retry()
+        return if (anyRetryableFailure) Result.retry() else Result.success()
     }
 
     private fun parseRowData(json: String): List<Any?> {

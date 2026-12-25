@@ -566,7 +566,7 @@ class SpreadsheetRepositoryImpl @Inject constructor(
         enqueueSyncWorker()
     }
 
-    private suspend fun savePendingUpdate(spreadsheetId: String, sheetName: String, rowIndex: Int, row: List<Any?>) {
+    private suspend fun savePendingUpdate(spreadsheetId: String, sheetName: String, rowIndex: Int, row: List<Any?>, headerRowIndex: Int) {
         val json = gson.toJson(row.map { it?.toString() })
         pendingActionDao.insert(
             com.rsb.sheetsui.data.local.entity.PendingActionEntity(
@@ -575,7 +575,8 @@ class SpreadsheetRepositoryImpl @Inject constructor(
                 sheetName = sheetName,
                 rowIndex = rowIndex,
                 rowData = json,
-                createdAt = System.currentTimeMillis()
+                createdAt = System.currentTimeMillis(),
+                headerRowIndex = headerRowIndex
             )
         )
         enqueueSyncWorker()
@@ -649,7 +650,7 @@ class SpreadsheetRepositoryImpl @Inject constructor(
             if (!response.isSuccessful) {
                 val errorBody = response.errorBody()?.string()
                 Log.e(TAG, "Update API error ${response.code()}: $errorBody")
-                if (isNetworkError(response.code())) savePendingUpdate(spreadsheetId, sheetName, rowIndex, rowWithAudit)
+                if (isNetworkError(response.code())) savePendingUpdate(spreadsheetId, sheetName, rowIndex, rowWithAudit, headerRowIndex)
                 throw Exception("Failed to update row (${response.code()})")
             }
 
@@ -664,7 +665,7 @@ class SpreadsheetRepositoryImpl @Inject constructor(
             }
         } catch (e: Exception) {
             if (e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.io.IOException) {
-                savePendingUpdate(spreadsheetId, sheetName, rowIndex, rowWithAudit)
+                savePendingUpdate(spreadsheetId, sheetName, rowIndex, rowWithAudit, headerRowIndex)
             }
             throw e
         }

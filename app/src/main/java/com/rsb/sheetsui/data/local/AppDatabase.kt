@@ -18,7 +18,7 @@ import com.rsb.sheetsui.data.local.entity.SheetCacheEntity
         ColumnOverrideEntity::class,
         SheetCacheEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
