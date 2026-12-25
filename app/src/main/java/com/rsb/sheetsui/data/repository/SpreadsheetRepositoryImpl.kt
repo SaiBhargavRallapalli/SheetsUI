@@ -8,9 +8,11 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.rsb.sheetsui.data.local.dao.PendingActionDao
 import com.rsb.sheetsui.data.local.dao.SheetCacheDao
+import com.rsb.sheetsui.data.local.dao.SheetTabsCacheDao
 import com.rsb.sheetsui.data.local.dao.SpreadsheetDao
 import com.rsb.sheetsui.data.local.entity.CachedSpreadsheetEntity
 import com.rsb.sheetsui.data.local.entity.SheetCacheEntity
+import com.rsb.sheetsui.data.local.entity.SheetTabsCacheEntity
 import com.rsb.sheetsui.data.remote.api.GoogleDriveService
 import com.rsb.sheetsui.data.remote.api.GoogleSheetService
 import com.rsb.sheetsui.data.remote.dto.AddSheetParams
@@ -65,6 +67,9 @@ private const val DEFAULT_HEADER = "Name"
 
 private const val CACHE_MAX_AGE_MS = 5 * 60 * 1000L // 5 minutes
 
+/** Rows fetched per sheet. Sheets longer than this are shown truncated. */
+private const val SHEET_ROW_LIMIT = 1000
+
 @Singleton
 class SpreadsheetRepositoryImpl @Inject constructor(
     private val driveService: GoogleDriveService,
@@ -72,6 +77,7 @@ class SpreadsheetRepositoryImpl @Inject constructor(
     private val dao: SpreadsheetDao,
     private val pendingActionDao: PendingActionDao,
     private val sheetCacheDao: SheetCacheDao,
+    private val sheetTabsCacheDao: SheetTabsCacheDao,
     private val workManager: WorkManager,
     private val connectivityMonitor: ConnectivityMonitor
 ) : SpreadsheetRepository {
@@ -151,13 +157,40 @@ class SpreadsheetRepositoryImpl @Inject constructor(
             throw Exception("Failed to load sheet tabs (${response.code()})")
         }
         val sheets = response.body()?.sheets.orEmpty()
-        sheets.mapNotNull { sheet ->
+        val tabs = sheets.mapNotNull { sheet ->
             val props = sheet.properties ?: return@mapNotNull null
             val id = props.sheetId ?: return@mapNotNull null
             SheetTab(
                 sheetId = id,
                 title = props.title ?: "Sheet${id + 1}",
                 index = props.index ?: 0
+            )
+        }
+        if (tabs.isNotEmpty()) {
+            sheetTabsCacheDao.insert(
+                SheetTabsCacheEntity(
+                    spreadsheetId = spreadsheetId,
+                    tabsJson = gson.toJson(tabs),
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+        }
+        tabs
+    }.recoverCatching { error ->
+        // Opening a sheet offline used to fail here even though the rows were cached.
+        val cached = runCatching { sheetTabsCacheDao.get(spreadsheetId) }.getOrNull()
+        if (cached != null) {
+            gson.fromJson<List<SheetTab>>(
+                cached.tabsJson,
+                object : com.google.gson.reflect.TypeToken<List<SheetTab>>() {}.type
+            )
+        } else {
+            throw Exception(
+                if (error is java.io.IOException) {
+                    "You're offline and this spreadsheet hasn't been opened on this device yet."
+                } else {
+                    "Couldn't load this spreadsheet. Try again."
+                }
             )
         }
     }
@@ -271,7 +304,7 @@ class SpreadsheetRepositoryImpl @Inject constructor(
                 }
             }
 
-            val range = if (sheetName.isNotEmpty()) "$sheetName!A1:ZZ1000" else "A1:ZZ1000"
+            val range = if (sheetName.isNotEmpty()) "$sheetName!A1:ZZ$SHEET_ROW_LIMIT" else "A1:ZZ$SHEET_ROW_LIMIT"
             val valuesResponse = sheetService.getValues(
                 spreadsheetId = spreadsheetId,
                 range = range,
@@ -282,16 +315,14 @@ class SpreadsheetRepositoryImpl @Inject constructor(
                 range = range,
                 valueRenderOption = "FORMULA"
             )
-            val metadataResponse = sheetService.getSpreadsheet(
-                spreadsheetId = spreadsheetId,
-                fields = "sheets(properties,merges,filterViews,basicFilter,tables,developerMetadata)"
-            )
+            // One request for metadata and the first rows' validation rules instead of two.
             val gridResponse = sheetService.getSpreadsheet(
                 spreadsheetId = spreadsheetId,
                 includeGridData = true,
-                fields = "sheets(data(rowData(values(dataValidation))))",
+                fields = "sheets(properties,merges,filterViews,basicFilter,tables,developerMetadata,data(rowData(values(dataValidation))))",
                 ranges = listOf(if (sheetName.isNotEmpty()) "$sheetName!A1:ZZ10" else "A1:ZZ10")
             )
+            val metadataResponse = gridResponse
 
             if (!valuesResponse.isSuccessful) {
                 val code = valuesResponse.code()
@@ -335,7 +366,8 @@ class SpreadsheetRepositoryImpl @Inject constructor(
                 formulaRows = dataFormulaRows,
                 columnValidations = columnValidations,
                 lastModifiedTime = driveModified,
-                isStructuredTable = isStructuredTable
+                isStructuredTable = isStructuredTable,
+                isTruncated = allRows.size >= SHEET_ROW_LIMIT
             )
 
             val dataHash = hashSheetData(discovery.headers, discovery.dataRows, dataFormulaRows)
@@ -902,21 +934,21 @@ class SpreadsheetRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteSpreadsheet(fileId: String): Result<Unit> = runCatching {
-        val response = driveService.deleteFile(fileId)
+        val response = driveService.updateFile(fileId, mapOf("trashed" to true))
         if (!response.isSuccessful) {
             val err = response.errorBody()?.string()
-            Log.e(TAG, "deleteSpreadsheet Drive API ${response.code()}: $err")
-            throw Exception("Failed to delete spreadsheet (${response.code()})")
+            Log.e(TAG, "trashSpreadsheet Drive API ${response.code()}: $err")
+            throw Exception("Couldn't move it to the trash (${response.code()})")
         }
         dao.deleteById(fileId)
     }
 
     override suspend fun deleteForm(formId: String): Result<Unit> = runCatching {
-        val response = driveService.deleteFile(formId)
+        val response = driveService.updateFile(formId, mapOf("trashed" to true))
         if (!response.isSuccessful) {
             val err = response.errorBody()?.string()
-            Log.e(TAG, "deleteForm Drive API ${response.code()}: $err")
-            throw Exception("Failed to delete form (${response.code()})")
+            Log.e(TAG, "trashForm Drive API ${response.code()}: $err")
+            throw Exception("Couldn't move it to the trash (${response.code()})")
         }
     }
 

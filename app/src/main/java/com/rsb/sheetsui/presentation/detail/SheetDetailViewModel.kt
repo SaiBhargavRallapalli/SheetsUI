@@ -17,7 +17,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -30,11 +32,17 @@ class SheetDetailViewModel @Inject constructor(
     private val exportRepository: ExportRepository,
     private val formRepository: FormRepository,
     private val sheetSettingsPrefs: com.rsb.sheetsui.data.prefs.SheetSettingsPreferences,
+    private val pendingActionDao: com.rsb.sheetsui.data.local.dao.PendingActionDao,
     private val firebaseAuth: com.google.firebase.auth.FirebaseAuth
 ) : ViewModel() {
 
     val spreadsheetId: String = checkNotNull(savedStateHandle["spreadsheetId"])
     val spreadsheetName: String = savedStateHandle["name"] ?: "Spreadsheet"
+
+    /** Offline edits queued for this spreadsheet, so the screen can say they are still waiting. */
+    val pendingSyncCount: StateFlow<Int> = pendingActionDao
+        .observePendingCount(spreadsheetId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private val _sheetTabs = MutableStateFlow<List<SheetTab>>(emptyList())
     val sheetTabs: StateFlow<List<SheetTab>> = _sheetTabs.asStateFlow()
