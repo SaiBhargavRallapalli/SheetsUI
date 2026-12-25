@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rsb.sheetsui.domain.model.SheetData
+import com.rsb.sheetsui.domain.util.AuditTrail
 import com.rsb.sheetsui.domain.model.SheetTab
 import com.rsb.sheetsui.domain.repository.CreatedForm
 import com.rsb.sheetsui.domain.repository.ExportFormat
@@ -131,7 +132,9 @@ class SheetDetailViewModel @Inject constructor(
     }
 
     fun loadSheet() {
-        _state.value = DetailUiState.Loading
+        // Keep the current rows on screen while refreshing; a full-screen spinner on every
+        // edit made the sheet flash and lose scroll position.
+        if (_state.value !is DetailUiState.Success) _state.value = DetailUiState.Loading
         val sheetName = _selectedSheetName.value
         viewModelScope.launch {
             repository.getSheetData(spreadsheetId, sheetName).collect { result ->
@@ -437,7 +440,7 @@ class SheetDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val email = firebaseAuth.currentUser?.email ?: ""
             val ts = java.time.Instant.now().toString().take(19)
-            val audit = if (email.isNotBlank()) email to ts else null
+            val audit = if (email.isNotBlank() && AuditTrail.supportsAudit(current.data.headers)) email to ts else null
             repository.updateRow(
                 spreadsheetId,
                 _selectedSheetName.value,
@@ -471,7 +474,7 @@ class SheetDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val email = firebaseAuth.currentUser?.email ?: ""
             val ts = java.time.Instant.now().toString().take(19)
-            val audit = if (email.isNotBlank()) email to ts else null
+            val audit = if (email.isNotBlank() && AuditTrail.supportsAudit(headers)) email to ts else null
             repository.appendRow(spreadsheetId, _selectedSheetName.value, row, audit)
                 .onSuccess {
                     loadSheet()

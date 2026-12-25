@@ -7,6 +7,7 @@ import com.rsb.sheetsui.data.remote.util.ApiErrorMapper
 import com.rsb.sheetsui.domain.inference.SheetInferenceEngine
 import com.rsb.sheetsui.domain.model.FieldType
 import com.rsb.sheetsui.domain.repository.SpreadsheetRepository
+import com.rsb.sheetsui.domain.util.AuditTrail
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -111,7 +112,7 @@ class EditRowViewModel @Inject constructor(
             val rowValues = current.fields.map { it.value as Any? }
             val email = firebaseAuth.currentUser?.email ?: ""
             val ts = java.time.Instant.now().toString().take(19)
-            val audit = if (email.isNotBlank()) email to ts else null
+            val audit = if (email.isNotBlank() && AuditTrail.supportsAudit(current.fields.map { it.header })) email to ts else null
             repository.updateRow(spreadsheetId, sheetName, rowIndex, rowValues, current.mergeRanges, current.headerRowIndex, audit)
                 .onSuccess {
                     _state.value = EditUiState.Success

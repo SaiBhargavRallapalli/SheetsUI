@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.rsb.sheetsui.domain.inference.SheetInferenceEngine
 import com.rsb.sheetsui.domain.model.FieldType
 import com.rsb.sheetsui.domain.repository.SpreadsheetRepository
+import com.rsb.sheetsui.domain.util.AuditTrail
 import com.rsb.sheetsui.domain.util.CurrencyLocale
 import com.rsb.sheetsui.domain.util.ReceiptData
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -93,7 +94,7 @@ class AddRowViewModel @Inject constructor(
             val rowValues = current.fields.map { it.value as Any? }
             val email = firebaseAuth.currentUser?.email ?: ""
             val ts = java.time.Instant.now().toString().take(19)
-            val audit = if (email.isNotBlank()) email to ts else null
+            val audit = if (email.isNotBlank() && AuditTrail.supportsAudit(current.fields.map { it.header })) email to ts else null
             repository.appendRow(spreadsheetId, sheetName, rowValues, audit)
                 .onSuccess {
                     _state.value = AddRowUiState.Success
