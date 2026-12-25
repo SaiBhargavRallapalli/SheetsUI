@@ -149,6 +149,7 @@ fun SheetDetailScreen(
     val exporting by viewModel.exporting.collectAsStateWithLifecycle()
     val creatingForm by viewModel.creatingForm.collectAsStateWithLifecycle()
     val provisioning by viewModel.provisioning.collectAsStateWithLifecycle()
+    val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -380,6 +381,25 @@ fun SheetDetailScreen(
                         }
                     }
                 }
+                if (pendingSyncCount > 0) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.secondaryContainer)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (pendingSyncCount == 1) {
+                                "1 change waiting to sync"
+                            } else {
+                                "$pendingSyncCount changes waiting to sync"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
                 Box(modifier = Modifier.weight(1f)) {
                     when (val current = state) {
                         is DetailUiState.Loading -> LoadingContent()
@@ -390,6 +410,17 @@ fun SheetDetailScreen(
                 is DetailUiState.Empty -> EmptyContent()
                 is DetailUiState.Success -> {
                     Column(modifier = Modifier.fillMaxSize()) {
+                        if (current.data.isTruncated) {
+                            Text(
+                                text = "Showing the first 1,000 rows. Open this sheet in Google Sheets to see the rest.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
                         if (viewMode) {
                         KanbanView(
                             data = current.data,
@@ -525,6 +556,7 @@ fun SheetDetailScreen(
             RowDetailBottomSheet(
                 headers = successData.headers,
                 row = row,
+                columnValidations = successData.columnValidations,
                 onDismiss = { rowDetailForBottomSheet = null },
                 onEdit = {
                     rowDetailForBottomSheet = null
