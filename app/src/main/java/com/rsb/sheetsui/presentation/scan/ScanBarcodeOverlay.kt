@@ -104,7 +104,9 @@ private fun ScanBarcodeContent(
             provider.unbindAll()
             provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageAnalysis)
         }, ContextCompat.getMainExecutor(context))
-        onDispose { }
+        onDispose {
+            if (providerFuture.isDone) runCatching { providerFuture.get().unbindAll() }
+        }
     }
 
     Box(Modifier.fillMaxSize()) {

@@ -51,6 +51,7 @@ fun ScanReceiptContent(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var isProcessing by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
 
     val previewView = remember { PreviewView(context) }
     val imageCapture = remember { ImageCapture.Builder().build() }
@@ -70,7 +71,9 @@ fun ScanReceiptContent(
                 imageCapture
             )
         }, ContextCompat.getMainExecutor(context))
-        onDispose { }
+        onDispose {
+            if (providerFuture.isDone) runCatching { providerFuture.get().unbindAll() }
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -107,7 +110,7 @@ fun ScanReceiptContent(
                         }
                         override fun onError(ex: ImageCaptureException) {
                             isProcessing = false
-                            onResult(ReceiptData())
+                            error = "Couldn't capture the receipt. Try again."
                         }
                     }
                 )
@@ -118,6 +121,16 @@ fun ScanReceiptContent(
             containerColor = MaterialTheme.colorScheme.primary
         ) {
             Icon(Icons.Default.CameraAlt, contentDescription = "Capture")
+        }
+        error?.let { message ->
+            Text(
+                text = message,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 24.dp, end = 24.dp, bottom = 96.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error
+            )
         }
         if (isProcessing) {
             Box(
