@@ -107,9 +107,9 @@ fun HomeScreen(
                 is HomeEvent.FormCreated ->
                     formToShare = event.form
                 is HomeEvent.SpreadsheetDeleted ->
-                    snackbarHostState.showSnackbar("Spreadsheet deleted")
+                    snackbarHostState.showSnackbar("Moved to trash")
                 is HomeEvent.FormDeleted ->
-                    snackbarHostState.showSnackbar("Form deleted")
+                    snackbarHostState.showSnackbar("Form moved to trash")
                 is HomeEvent.Error ->
                     snackbarHostState.showSnackbar(event.message)
             }
@@ -264,8 +264,8 @@ fun HomeScreen(
     sheetToDelete?.let { sheet ->
         AlertDialog(
             onDismissRequest = { sheetToDelete = null },
-            title = { Text("Delete spreadsheet") },
-            text = { Text("Permanently delete \"${sheet.name}\"? This cannot be undone.") },
+            title = { Text("Move to trash") },
+            text = { Text("Move \"${sheet.name}\" to the trash? You can restore it from Google Drive.") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -273,7 +273,7 @@ fun HomeScreen(
                         sheetToDelete = null
                     }
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text("Move to trash", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -285,8 +285,8 @@ fun HomeScreen(
     formToDelete?.let { form ->
         AlertDialog(
             onDismissRequest = { formToDelete = null },
-            title = { Text("Delete form") },
-            text = { Text("Permanently delete \"${form.name}\"? This cannot be undone.") },
+            title = { Text("Move to trash") },
+            text = { Text("Move \"${form.name}\" to the trash? You can restore it from Google Drive.") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -294,7 +294,7 @@ fun HomeScreen(
                         formToDelete = null
                     }
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text("Move to trash", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
