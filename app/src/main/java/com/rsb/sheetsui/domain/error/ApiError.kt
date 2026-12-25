@@ -15,7 +15,7 @@ sealed class ApiError(
 
     /** 403 Forbidden – Permission denied */
     data class PermissionDenied(
-        override val userMessage: String = "Access denied. Sign out and sign in again, ensure APIs are enabled in Google Cloud (see ENTERPRISE_SETUP.md), or ask the sheet owner to share it with you.",
+        override val userMessage: String = "Access denied. Sign out and sign in again, or ask the sheet owner to share it with you.",
         override val retryable: Boolean = true
     ) : ApiError(userMessage, retryable)
 

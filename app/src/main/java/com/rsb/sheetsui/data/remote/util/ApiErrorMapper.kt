@@ -14,7 +14,7 @@ object ApiErrorMapper {
             when (code) {
                 429 -> ApiError.RateLimit()
                 403 -> ApiError.PermissionDenied(
-                    userMessage = "Access denied. Sign out and sign in again, or ensure required APIs are enabled (see ENTERPRISE_SETUP.md)."
+                    userMessage = "Access denied. Sign out and sign in again, or ask the sheet's owner to share it with you."
                 )
                 else -> ApiError.Generic(
                     userMessage = rawMessage ?: "Request failed (${code})",
