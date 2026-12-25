@@ -187,7 +187,7 @@ fun SheetDetailScreen(
                 is DetailEvent.ColumnTypeChanged ->
                     snackbarHostState.showSnackbar("Column type set to ${event.fieldType}")
                 is DetailEvent.ExportSaved ->
-                    snackbarHostState.showSnackbar("Saved to Downloads")
+                    snackbarHostState.showSnackbar("Export saved")
                 is DetailEvent.FormCreated ->
                     showFormSharingSheet = event.form
                 is DetailEvent.SheetAdded -> {
@@ -544,7 +544,7 @@ fun SheetDetailScreen(
         AlertDialog(
             onDismissRequest = { rowToDelete = null },
             title = { Text("Delete row") },
-            text = { Text("Delete row ${idx + 1}? This cannot be undone.") },
+            text = { Text("Delete row ${idx + (successData?.headerRowIndex ?: 0) + 2}? This cannot be undone.") },
             confirmButton = {
                 TextButton(
                     onClick = {
