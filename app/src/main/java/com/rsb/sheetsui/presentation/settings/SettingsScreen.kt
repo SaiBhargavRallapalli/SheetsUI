@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -118,6 +119,31 @@ fun SettingsScreen(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
                     .clickable(onClick = onCompanyProfile)
+            )
+            ListItem(
+                headlineContent = { Text("Privacy policy") },
+                supportingContent = {
+                    Text(
+                        "What the app does with your Google data, and how to delete it",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                },
+                leadingContent = {
+                    Icon(Icons.Default.Description, contentDescription = null)
+                },
+                trailingContent = {},
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .clickable {
+                        // Play requires the privacy policy to be reachable from inside the app,
+                        // not only from the store listing.
+                        context.startActivity(
+                            Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://www.devbench.co.in/sheetsui-privacy")
+                            )
+                        )
+                    }
             )
         }
     }
