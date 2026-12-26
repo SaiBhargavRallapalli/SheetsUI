@@ -7,6 +7,7 @@ import com.rsb.sheetsui.domain.model.Spreadsheet
 import com.rsb.sheetsui.domain.repository.CreatedForm
 import com.rsb.sheetsui.domain.repository.FormRepository
 import com.rsb.sheetsui.domain.repository.SpreadsheetRepository
+import com.rsb.sheetsui.domain.util.AuditTrail
 import com.rsb.sheetsui.domain.util.CurrencyLocale
 import com.rsb.sheetsui.domain.util.VoiceCommandParser
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -169,7 +170,7 @@ class HomeViewModel @Inject constructor(
                 }
                 val email = firebaseAuth.currentUser?.email ?: ""
                 val ts = java.time.Instant.now().toString().take(19)
-                val audit = if (email.isNotBlank()) email to ts else null
+                val audit = if (email.isNotBlank() && AuditTrail.supportsAudit(data.headers)) email to ts else null
                 repository.appendRow(spreadsheetId, "", row, audit)
                     .onSuccess { _events.emit(HomeEvent.SpreadsheetCreated(Spreadsheet(spreadsheetId, "Updated", null, null))) }
                     .onFailure { _events.emit(HomeEvent.Error(it.localizedMessage ?: "Failed to add row")) }

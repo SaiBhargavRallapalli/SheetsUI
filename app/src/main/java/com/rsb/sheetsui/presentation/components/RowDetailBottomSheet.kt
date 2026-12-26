@@ -30,8 +30,6 @@ import com.rsb.sheetsui.domain.util.CellActionType
 import com.rsb.sheetsui.presentation.edit.SmartDateField
 import com.rsb.sheetsui.presentation.edit.SmartDropdownField
 
-private val STATUS_OPTIONS = listOf("Pending", "Done", "In Progress")
-
 @Composable
 private fun trailingIconForAction(
     value: String,
@@ -84,6 +82,7 @@ private fun trailingIconForAction(
 fun RowDetailBottomSheet(
     headers: List<String>,
     row: List<Any?>,
+    columnValidations: Map<Int, com.rsb.sheetsui.domain.model.ColumnValidation> = emptyMap(),
     onDismiss: () -> Unit,
     onEdit: (() -> Unit)? = null,
     onCellChange: ((columnIndex: Int, newValue: String) -> Unit)? = null
@@ -113,6 +112,8 @@ fun RowDetailBottomSheet(
                 val isStatusCol = headerLower == "status" || headerLower.contains("status")
                 val canEdit = onCellChange != null && (isDateCol || isStatusCol)
 
+                val dropdownOptions =
+                    (columnValidations[idx] as? com.rsb.sheetsui.domain.model.ColumnValidation.Dropdown)?.options
                 when {
                     isDateCol && canEdit -> SmartDateField(
                         label = header.ifEmpty { "Column ${idx + 1}" },
@@ -120,10 +121,12 @@ fun RowDetailBottomSheet(
                         onValueChange = { onCellChange?.invoke(idx, it) },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    isStatusCol && canEdit -> SmartDropdownField(
+                    // Use the sheet's own dropdown options: writing a value the sheet does not
+                    // allow is rejected by the API, so without them the cell stays read-only.
+                    isStatusCol && canEdit && dropdownOptions != null -> SmartDropdownField(
                         label = header.ifEmpty { "Column ${idx + 1}" },
                         value = value,
-                        options = STATUS_OPTIONS,
+                        options = dropdownOptions,
                         onValueChange = { onCellChange?.invoke(idx, it) },
                         modifier = Modifier.fillMaxWidth()
                     )

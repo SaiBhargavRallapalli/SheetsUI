@@ -5,7 +5,9 @@ import com.rsb.sheetsui.data.remote.dto.DriveFileListDto
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.DELETE
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Streaming
@@ -57,6 +59,16 @@ interface GoogleDriveService {
      * Permanently deletes a file (spreadsheet) from Drive.
      * DELETE https://www.googleapis.com/drive/v3/files/{fileId}
      */
+    /**
+     * Updates file metadata. Used to move a file to the trash ({"trashed": true}) instead of
+     * deleting it permanently, so the user can still restore it from Google Drive.
+     */
+    @PATCH("drive/v3/files/{fileId}")
+    suspend fun updateFile(
+        @Path("fileId") fileId: String,
+        @Body body: Map<String, Boolean>
+    ): Response<DriveFileDto>
+
     @DELETE("drive/v3/files/{fileId}")
     suspend fun deleteFile(@Path("fileId") fileId: String): Response<Unit>
 

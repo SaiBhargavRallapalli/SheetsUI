@@ -15,6 +15,8 @@ data class PendingActionEntity(
     val rowIndex: Int?,
     val rowData: String,
     val createdAt: Long,
+    /** 0-based sheet row index of the header row when the edit was queued. */
+    val headerRowIndex: Int = 0,
     val retryCount: Int = 0,
     val lastError: String? = null
 )

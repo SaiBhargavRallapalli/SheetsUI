@@ -33,11 +33,10 @@ class ExportRepositoryImpl @Inject constructor(
             if (!response.isSuccessful) {
                 val err = response.errorBody()?.string()
                 Log.e(TAG, "Drive export failed ${response.code()}: $err")
-                throw Exception("Export failed (${response.code()})")
+                throw Exception("Couldn't export this file (error ${response.code()}).")
             }
 
-            val body = response.body() ?: throw Exception("Empty export response")
-            val bytes = body.bytes()
+            val body = response.body() ?: throw Exception("The export came back empty. Try again.")
 
             val sanitizedName = spreadsheetName
                 .replace(Regex("[^a-zA-Z0-9._-]"), "_")
@@ -51,18 +50,18 @@ class ExportRepositoryImpl @Inject constructor(
                 }
                 val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                 val itemUri = context.contentResolver.insert(collection, contentValues)
-                    ?: throw Exception("Failed to create file in Downloads")
+                    ?: throw Exception("Couldn't create the file in Downloads")
                 context.contentResolver.openOutputStream(itemUri)?.use { os ->
-                    os.write(bytes)
-                }
+                    body.byteStream().use { input -> input.copyTo(os) }
+                } ?: throw Exception("Couldn't write the exported file")
                 itemUri
             } else {
-                @Suppress("DEPRECATION")
-                val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(
-                    android.os.Environment.DIRECTORY_DOWNLOADS
-                )
-                val file = java.io.File(downloadsDir, fileName)
-                file.outputStream().use { it.write(bytes) }
+                // API 24-28: the app never asks for WRITE_EXTERNAL_STORAGE, so keep the export
+                // inside the app's own external files dir instead of failing on public Downloads.
+                val dir = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)
+                    ?: context.filesDir
+                val file = java.io.File(dir, fileName)
+                file.outputStream().use { os -> body.byteStream().use { input -> input.copyTo(os) } }
                 Uri.fromFile(file)
             }
 

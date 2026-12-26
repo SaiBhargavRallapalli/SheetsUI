@@ -8,6 +8,7 @@ import com.rsb.sheetsui.data.local.AppDatabase
 import com.rsb.sheetsui.data.local.dao.ColumnOverrideDao
 import com.rsb.sheetsui.data.local.dao.PendingActionDao
 import com.rsb.sheetsui.data.local.dao.SheetCacheDao
+import com.rsb.sheetsui.data.local.dao.SheetTabsCacheDao
 import com.rsb.sheetsui.data.local.dao.SpreadsheetDao
 import dagger.Module
 import dagger.Provides
@@ -74,6 +75,24 @@ private val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
+private val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS sheet_tabs_cache (
+                spreadsheetId TEXT PRIMARY KEY NOT NULL,
+                tabsJson TEXT NOT NULL,
+                updatedAt INTEGER NOT NULL
+            )
+        """.trimIndent())
+    }
+}
+
+private val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE pending_actions ADD COLUMN headerRowIndex INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -82,7 +101,7 @@ object DatabaseModule {
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "sheetsui.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .fallbackToDestructiveMigration()
             .build()
 
@@ -97,4 +116,7 @@ object DatabaseModule {
 
     @Provides
     fun provideSheetCacheDao(db: AppDatabase): SheetCacheDao = db.sheetCacheDao()
+
+    @Provides
+    fun provideSheetTabsCacheDao(db: AppDatabase): SheetTabsCacheDao = db.sheetTabsCacheDao()
 }

@@ -30,7 +30,9 @@ data class SheetData(
     /** Drive file modifiedTime when data was fetched (for conflict detection). */
     val lastModifiedTime: String? = null,
     /** True if sheet has tables/filterViews (use absolute row indices). */
-    val isStructuredTable: Boolean = false
+    val isStructuredTable: Boolean = false,
+    /** True when the sheet has more rows than the app fetched, so the list is incomplete. */
+    val isTruncated: Boolean = false
 ) {
     /** Enterprise summary: Total Records, Financial Summary, Status Distribution. */
     val summaryStats: SummaryStats by lazy {

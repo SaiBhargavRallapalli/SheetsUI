@@ -27,4 +27,7 @@ interface PendingActionDao {
 
     @Query("SELECT COUNT(*) FROM pending_actions")
     suspend fun getPendingCount(): Int
+
+    @Query("SELECT COUNT(*) FROM pending_actions WHERE spreadsheetId = :spreadsheetId")
+    fun observePendingCount(spreadsheetId: String): Flow<Int>
 }

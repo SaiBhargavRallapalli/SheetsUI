@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rsb.sheetsui.domain.model.SheetData
+import com.rsb.sheetsui.domain.util.AuditTrail
 import com.rsb.sheetsui.domain.model.SheetTab
 import com.rsb.sheetsui.domain.repository.CreatedForm
 import com.rsb.sheetsui.domain.repository.ExportFormat
@@ -16,7 +17,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -29,11 +32,17 @@ class SheetDetailViewModel @Inject constructor(
     private val exportRepository: ExportRepository,
     private val formRepository: FormRepository,
     private val sheetSettingsPrefs: com.rsb.sheetsui.data.prefs.SheetSettingsPreferences,
+    private val pendingActionDao: com.rsb.sheetsui.data.local.dao.PendingActionDao,
     private val firebaseAuth: com.google.firebase.auth.FirebaseAuth
 ) : ViewModel() {
 
     val spreadsheetId: String = checkNotNull(savedStateHandle["spreadsheetId"])
     val spreadsheetName: String = savedStateHandle["name"] ?: "Spreadsheet"
+
+    /** Offline edits queued for this spreadsheet, so the screen can say they are still waiting. */
+    val pendingSyncCount: StateFlow<Int> = pendingActionDao
+        .observePendingCount(spreadsheetId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private val _sheetTabs = MutableStateFlow<List<SheetTab>>(emptyList())
     val sheetTabs: StateFlow<List<SheetTab>> = _sheetTabs.asStateFlow()
@@ -131,7 +140,9 @@ class SheetDetailViewModel @Inject constructor(
     }
 
     fun loadSheet() {
-        _state.value = DetailUiState.Loading
+        // Keep the current rows on screen while refreshing; a full-screen spinner on every
+        // edit made the sheet flash and lose scroll position.
+        if (_state.value !is DetailUiState.Success) _state.value = DetailUiState.Loading
         val sheetName = _selectedSheetName.value
         viewModelScope.launch {
             repository.getSheetData(spreadsheetId, sheetName).collect { result ->
@@ -437,7 +448,7 @@ class SheetDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val email = firebaseAuth.currentUser?.email ?: ""
             val ts = java.time.Instant.now().toString().take(19)
-            val audit = if (email.isNotBlank()) email to ts else null
+            val audit = if (email.isNotBlank() && AuditTrail.supportsAudit(current.data.headers)) email to ts else null
             repository.updateRow(
                 spreadsheetId,
                 _selectedSheetName.value,
@@ -471,7 +482,7 @@ class SheetDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val email = firebaseAuth.currentUser?.email ?: ""
             val ts = java.time.Instant.now().toString().take(19)
-            val audit = if (email.isNotBlank()) email to ts else null
+            val audit = if (email.isNotBlank() && AuditTrail.supportsAudit(headers)) email to ts else null
             repository.appendRow(spreadsheetId, _selectedSheetName.value, row, audit)
                 .onSuccess {
                     loadSheet()

@@ -60,6 +60,7 @@ fun EditRowScreen(
     viewModel: EditRowViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val sheetRowNumber = viewModel.rowIndex + ((state as? EditUiState.Editing)?.headerRowIndex ?: 0) + 2
     val deleting by viewModel.deleting.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -77,7 +78,7 @@ fun EditRowScreen(
                 title = {
                     Column {
                         Text(
-                            "Edit Row ${viewModel.rowIndex + 1}",
+                            "Edit Row $sheetRowNumber",
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -221,7 +222,7 @@ fun EditRowScreen(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("Delete row") },
             text = {
-                Text("Delete row ${viewModel.rowIndex + 1}? This cannot be undone.")
+                Text("Delete row $sheetRowNumber? This cannot be undone.")
             },
             confirmButton = {
                 TextButton(
